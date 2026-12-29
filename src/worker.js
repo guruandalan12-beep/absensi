@@ -87,7 +87,6 @@ async function api(req, env, path) {
       .catch(err => { throw err.status === 401 ? new Bad('Wajah tidak cocok.') : err; });
     const distance = meters(+cfg.lat, +cfg.lng, lat, lng);
     const place = distance <= +cfg.radius ? 'Di kantor' : 'Luar kantor';
-    if (place === 'Luar kantor' && !note) throw new Bad(`Anda ${distance} m dari kantor. Isi keterangan dulu.`);
     const { date, time } = wib();
     const [h, m] = cfg.jam.split(':').map(Number), [a, b] = time.split(':').map(Number);
     const late = kind === 'Masuk' && a * 60 + b > h * 60 + m + +cfg.tol ? 1 : 0;
