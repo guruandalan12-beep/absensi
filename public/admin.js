@@ -14,7 +14,7 @@ async function load(fill){
  $('queue').innerHTML=q.map(item).join('')||'<p>Tidak ada antrean.</p>';
  $('sP').textContent=q.length;$('sS').textContent=td.filter(r=>r.status==='Disetujui').length;$('sL').textContent=td.filter(r=>r.late&&r.status!=='Ditolak').length;
  const n={};rows.filter(r=>r.date.slice(0,7)===today.slice(0,7)).forEach(r=>n[r.name]=(n[r.name]||0)+1);
- $('usage').innerHTML=table(['Nama','Kali','Catatan'],Object.entries(n).sort((a,b)=>b[1]-a[1]).map(([k,v])=>[k,v,v>3?'Cek: terlalu sering':'-']));
+ $('usage').innerHTML=table(['Nama','Kali'],Object.entries(n).sort((a,b)=>b[1]-a[1]));
  $('rekap').innerHTML=table(HEAD,rows.map(line));
  $('faces').innerHTML=employees.map(f=>`<div class="item" style="justify-content:space-between;align-items:center"><span>${esc(f.name)}</span><button data-id="${esc(f.id)}">Hapus</button></div>`).join('');
  if(fill)for(const k of['jam','tol','radius','lat','lng'])$(k).value=settings[k];
@@ -31,7 +31,7 @@ $('daftar').onclick=()=>{const nama=$('baru').value.trim(),pin=$('npin').value;
 $('here').onclick=async()=>{try{say('rmsg','Mengambil lokasi…');const p=await position();$('lat').value=p.latitude.toFixed(6);$('lng').value=p.longitude.toFixed(6);say('rmsg',`Akurasi ${Math.round(p.accuracy)} m. Tekan Simpan.`)}catch(e){say('rmsg',e.message,false)}};
 $('rules').onsubmit=async e=>{e.preventDefault();try{await call('admin/settings',Object.fromEntries(['jam','tol','radius','lat','lng'].map(k=>[k,$(k).value.trim()])),atoken);say('rmsg','Tersimpan.',true)}catch(err){say('rmsg',err.message,false)}};
 $('csv').onclick=()=>{if(!data)return;const cell=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+[HEAD,...data.rows.map(line)].map(r=>r.map(cell).join(',')).join('\n')],{type:'text/csv'}));a.download='absensi-cadangan.csv';a.click()};
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+[HEAD,...data.rows.map(line)].map(r=>r.map(cell).join(',')).join('\n')],{type:'text/csv'}));a.download='absensi.csv';a.click()};
 setInterval(()=>{if(atoken&&!document.hidden&&!busy)load()},15000);
 
 ashow();
