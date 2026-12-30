@@ -77,24 +77,33 @@ async function api(req, env, path) {
     const e = await db.prepare('SELECT * FROM employees WHERE id=? AND active=1').bind(s.emp).first();
     if (!e) throw new Bad('Akun tidak aktif.', 403);
     const cfg = await settings(db);
-    if (!cfg.lat) throw new Bad('Lokasi kantor belum diatur admin.');
     const { kind, lat, lng, accuracy, photo } = body, note = String(body.note || '').trim().slice(0, 200);
-    if (!['Masuk', 'Pulang'].includes(kind)) throw new Bad('Jenis absen salah.');
-    if (![lat, lng, accuracy].every(Number.isFinite)) throw new Bad('Lokasi tidak terbaca.');
-    if (accuracy > 150) throw new Bad('GPS belum akurat. Pindah ke tempat terbuka lalu coba lagi.');
+    const leave = ['Cuti', 'Geser Jam', 'Sakit'].includes(kind);
+    if (!leave && !['Masuk', 'Pulang'].includes(kind)) throw new Bad('Jenis absen salah.');
+    const now = wib(), time = now.time;
+    let date = now.date;
+    if (leave) {
+      if (!note) throw new Bad('Isi keterangan dulu.');
+      date = String(body.date || now.date);
+      const diff = (Date.parse(date) - Date.parse(now.date)) / 864e5;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !(diff >= -7 && diff <= 90)) throw new Bad('Tanggal hanya boleh dari 7 hari lalu sampai 90 hari ke depan.');
+    } else {
+      if (!cfg.lat) throw new Bad('Lokasi kantor belum diatur admin.');
+      if (![lat, lng, accuracy].every(Number.isFinite)) throw new Bad('Lokasi tidak terbaca.');
+      if (accuracy > 150) throw new Bad('GPS belum akurat. Pindah ke tempat terbuka lalu coba lagi.');
+    }
     if (typeof photo !== 'string' || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo) || photo.length > 30000) throw new Bad('Foto tidak valid.');
     await guard(db, 'f:' + e.id, async () => faceDistance(vector(body.face), JSON.parse(e.face)) < 0.5)
       .catch(err => { throw err.status === 401 ? new Bad('Wajah tidak cocok.') : err; });
-    const distance = meters(+cfg.lat, +cfg.lng, lat, lng);
-    const place = distance <= +cfg.radius ? 'Di kantor' : 'Luar kantor';
-    const { date, time } = wib();
+    const distance = leave ? 0 : meters(+cfg.lat, +cfg.lng, lat, lng);
+    const place = leave ? '-' : distance <= +cfg.radius ? 'Di kantor' : 'Luar kantor';
     const [h, m] = cfg.jam.split(':').map(Number), [a, b] = time.split(':').map(Number);
     const late = kind === 'Masuk' && a * 60 + b > h * 60 + m + +cfg.tol ? 1 : 0;
     const r = await db.prepare(`INSERT INTO attendance (id,emp,name,date,time,kind,note,place,distance,late,photo) VALUES (?,?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(id) DO UPDATE SET time=excluded.time,note=excluded.note,place=excluded.place,distance=excluded.distance,late=excluded.late,photo=excluded.photo,status='Menunggu' WHERE status='Ditolak'`)
       .bind(`${date}_${e.id}_${kind}`, e.id, e.name, date, time, kind, note, place, distance, late, photo).run();
-    if (!r.meta.changes) throw new Bad(`Absen ${kind.toLowerCase()} hari ini sudah tercatat.`, 409);
-    return json({ time, place, late });
+    if (!r.meta.changes) throw new Bad(`${leave ? kind : 'Absen ' + kind.toLowerCase()} untuk tanggal ${date} sudah tercatat.`, 409);
+    return json({ date, time, place, late });
   }
 
   if (path.startsWith('/api/admin/')) {
