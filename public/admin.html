@@ -73,6 +73,7 @@ input[type=password]{width:100%;border:1px solid var(--line);border-radius:10px;
 <p id="pmsg" role="status"></p>
 <div class="stats"><div><b id="sP">0</b>Menunggu</div><div><b id="sS">0</b>Disetujui</div><div><b id="sL">0</b>Terlambat</div></div>
 <div class="card"><b>Perlu persetujuan</b><div id="queue"></div></div>
+<div class="card"><b>Surat dokter</b><div id="docs"></div></div>
 <div class="card"><b>Daftarkan karyawan atau reset PIN</b>
 <label for="nip">Kode NIP</label><input type="text" id="nip" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="Contoh: NSM01">
 <label for="baru">Nama karyawan</label><input type="text" id="baru" maxlength="50" autocomplete="off">
@@ -94,6 +95,7 @@ input[type=password]{width:100%;border:1px solid var(--line);border-radius:10px;
 
 </div>
 <div class="wrap"><button type="button" id="install" style="width:100%" hidden>Pasang aplikasi di HP</button><p id="ios" style="text-align:center;color:var(--mute);font-size:13px" hidden>Pasang di iPhone: buka di Safari, ketuk tombol Bagikan, pilih “Tambah ke Layar Utama”.</p></div>
+<div id="docview" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:50;align-items:center;justify-content:center;flex-direction:column;padding:16px"><img id="docimg" alt="Surat dokter" style="max-width:100%;max-height:85vh;border-radius:8px"><p style="color:#fff">Ketuk untuk menutup</p></div>
 <script src="pwa.js"></script>
 <script src="faceapi.js"></script>
 <script src="common.js"></script>
