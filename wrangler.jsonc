@@ -2,6 +2,7 @@
   "name": "guru-andalan-absensi",
   "main": "src/worker.js",
   "compatibility_date": "2026-11-01",
+  "keep_vars": true,
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   "d1_databases": [
     { "binding": "DB", "database_name": "guru-andalan-absensi", "database_id": "9df9939d-c55f-477b-9276-b05bbf0ce96a" }
