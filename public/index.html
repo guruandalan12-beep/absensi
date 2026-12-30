@@ -77,7 +77,8 @@ input[type=password]{width:100%;border:1px solid var(--line);border-radius:10px;
 <form class="card" id="form">
 <b id="who"></b> · <button type="button" id="out">Keluar</button>
 <label>Jenis absen</label>
-<div class="seg"><label><input type="radio" name="jenis" id="jm" checked> Masuk</label><label><input type="radio" name="jenis" id="jp"> Pulang</label></div>
+<div class="seg" id="jenis" style="flex-wrap:wrap"><label style="min-width:28%"><input type="radio" name="jenis" value="Masuk" checked> Masuk</label><label style="min-width:28%"><input type="radio" name="jenis" value="Pulang"> Pulang</label><label style="min-width:28%"><input type="radio" name="jenis" value="Cuti"> Cuti</label><label style="min-width:28%"><input type="radio" name="jenis" value="Geser Jam"> Geser Jam</label><label style="min-width:28%"><input type="radio" name="jenis" value="Sakit"> Sakit</label></div>
+<div id="tglbox" hidden><label for="tgl">Tanggal</label><input type="date" id="tgl" style="display:block;width:100%;min-width:0;box-sizing:border-box;-webkit-appearance:none;appearance:none;border:1px solid var(--line);border-radius:10px;padding:10px;background:#fff;color:inherit;font:inherit;min-height:44px"></div>
 <label for="ket">Keterangan</label><textarea id="ket" rows="2" maxlength="200" placeholder="Opsional"></textarea>
 <label>Verifikasi wajah (wajib)</label>
 <div class="cam"><video id="vid" playsinline muted hidden></video></div>

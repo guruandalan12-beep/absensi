@@ -6,15 +6,15 @@ $('alogin').onsubmit=async e=>{e.preventDefault();try{const d=await call('admin/
 $('aout').onclick=alogout;
 const HEAD=['Tanggal','Jam','Nama','Jenis','Keterangan','Lokasi','Jarak (m)','Terlambat','Status'];
 const line=r=>[r.date,r.time,r.name,r.kind,r.note,r.place,r.distance,r.late?'Ya':'Tidak',r.status];
-const item=r=>`<div class="item"><img src="${esc(r.photo)}" alt="Foto"><div><b>${esc(r.name)}</b> ${badge(r.status)}<small>${esc(r.date)} ${esc(r.time)} · ${esc(r.kind)}${r.late?' · Terlambat':''}</small><small>${esc(r.place)} (${esc(r.distance)} m)${r.note?' · '+esc(r.note):''}</small><div class="act"><button data-id="${esc(r.id)}" data-s="Disetujui">Setujui</button><button data-id="${esc(r.id)}" data-s="Ditolak">Tolak</button></div></div></div>`;
+const item=r=>`<div class="item"><img src="${esc(r.photo)}" alt="Foto"><div><b>${esc(r.name)}</b> ${badge(r.status)}<small>${esc(r.date)} ${esc(r.time)} · ${esc(r.kind)}${r.late?' · Terlambat':''}</small><small>${r.place==='-'?'':esc(r.place)+' ('+esc(r.distance)+' m)'}${r.note?(r.place==='-'?'':' · ')+esc(r.note):''}</small><div class="act"><button data-id="${esc(r.id)}" data-s="Disetujui">Setujui</button><button data-id="${esc(r.id)}" data-s="Ditolak">Tolak</button></div></div></div>`;
 async function load(fill){
  try{data=await call('admin/data',null,atoken)}catch(e){return say('pmsg',e.message,false)}
  say('pmsg','Diperbarui '+new Date().toLocaleTimeString('en-GB'));
  const {rows,today,employees,settings}=data,q=rows.filter(r=>r.status==='Menunggu'),td=rows.filter(r=>r.date===today);
  $('queue').innerHTML=q.map(item).join('')||'<p>Tidak ada antrean.</p>';
  $('sP').textContent=q.length;$('sS').textContent=td.filter(r=>r.status==='Disetujui').length;$('sL').textContent=td.filter(r=>r.late&&r.status!=='Ditolak').length;
- const n={};rows.filter(r=>r.date.slice(0,7)===today.slice(0,7)).forEach(r=>n[r.name]=(n[r.name]||0)+1);
- $('usage').innerHTML=table(['Nama','Kali'],Object.entries(n).sort((a,b)=>b[1]-a[1]));
+ const K=['Masuk','Cuti','Sakit','Geser Jam'],n={};rows.filter(r=>r.date.slice(0,7)===today.slice(0,7)&&r.status!=='Ditolak'&&K.includes(r.kind)).forEach(r=>(n[r.name]=n[r.name]||[0,0,0,0])[K.indexOf(r.kind)]++);
+ $('usage').innerHTML=table(['Nama','Hadir','Cuti','Sakit','Geser Jam'],Object.entries(n).sort((a,b)=>a[0].localeCompare(b[0])).map(([x,c])=>[x,...c]));
  $('rekap').innerHTML=table(HEAD,rows.map(line));
  $('faces').innerHTML=employees.map(f=>`<div class="item" style="justify-content:space-between;align-items:center"><span>${esc(f.name)}</span><button data-id="${esc(f.id)}">Hapus</button></div>`).join('');
  if(fill)for(const k of['jam','tol','radius','lat','lng'])$(k).value=settings[k];

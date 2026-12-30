@@ -15,12 +15,18 @@ $('scan').onclick=()=>{resetProof();withCamera($('vid'),'hint',async()=>{
  if(faceapi.euclideanDistance(first.descriptor,last.descriptor)>.5)return say('hint','Wajah berubah saat scan. Ulangi.',false);
  proof={face:Array.from(last.descriptor),photo:thumb($('vid')),at:Date.now()};
  $('preview').src=proof.photo;$('preview').style.display='block';say('hint','Wajah terbaca. Tekan Kirim absen.',true)})};
+const kind=()=>document.querySelector('input[name=jenis]:checked').value,isLeave=()=>!['Masuk','Pulang'].includes(kind());
+const today=()=>new Date(Date.now()+7*36e5).toISOString().slice(0,10);
+$('jenis').onchange=()=>{const l=isLeave();$('tglbox').hidden=!l;if(l&&!$('tgl').value)$('tgl').value=today();
+ $('ket').placeholder=!l?'Opsional':kind()==='Geser Jam'?'Wajib. Contoh: masuk 10.00, pulang 18.00':'Wajib. Tulis alasannya';say('msg','')};
 $('form').onsubmit=async e=>{e.preventDefault();
  if(!proof||Date.now()-proof.at>120000)return say('msg','Scan wajah dulu (berlaku 2 menit).',false);
+ if(isLeave()&&!$('ket').value.trim())return say('msg','Isi keterangan dulu.',false);
  $('send').disabled=true;
- try{say('msg','Mengambil lokasi…');const p=await position();
-  const r=await call('attend',{kind:$('jm').checked?'Masuk':'Pulang',note:$('ket').value,lat:p.latitude,lng:p.longitude,accuracy:p.accuracy,face:proof.face,photo:proof.photo},token);
-  $('ket').value='';resetProof();say('msg',`Terkirim pukul ${r.time} (${r.place}${r.late?', terlambat':''}). Menunggu persetujuan.`,true);loadMine()}
+ try{const l=isLeave(),jenis=kind();let loc={};
+  if(!l){say('msg','Mengambil lokasi…');const p=await position();loc={lat:p.latitude,lng:p.longitude,accuracy:p.accuracy}}else say('msg','Mengirim…');
+  const r=await call('attend',{kind:jenis,date:l?$('tgl').value:undefined,note:$('ket').value,...loc,face:proof.face,photo:proof.photo},token);
+  $('ket').value='';resetProof();say('msg',l?`${jenis} tanggal ${r.date} terkirim. Menunggu persetujuan.`:`Terkirim pukul ${r.time} (${r.place}${r.late?', terlambat':''}). Menunggu persetujuan.`,true);loadMine()}
  catch(err){say('msg',err.message,false)}finally{$('send').disabled=false}};
 
 const tick=()=>{const d=new Date();$('clock').textContent=d.toLocaleTimeString('en-GB');$('date').textContent=d.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})};
