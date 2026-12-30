@@ -8,6 +8,7 @@ async function hashPin(pin, salt) {
   return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: 100000 }, key, 256));
 }
 const wib = () => { const s = new Date(Date.now() + 7 * 36e5).toISOString(); return { date: s.slice(0, 10), time: s.slice(11, 16) }; };
+const code = v => String(v || '').trim().toUpperCase().replace(/\s+/g, '');
 const vector = v => { if (!Array.isArray(v) || v.length !== 128 || !v.every(Number.isFinite)) throw new Bad('Data wajah tidak valid.'); return v; };
 const faceDistance = (a, b) => Math.sqrt(a.reduce((s, x, i) => s + (x - b[i]) ** 2, 0));
 function meters(a, b, c, d) {
@@ -17,7 +18,7 @@ function meters(a, b, c, d) {
 }
 async function settings(db) {
   const { results } = await db.prepare('SELECT k,v FROM settings').all();
-  return { jam: '08:00', tol: '10', radius: '100', lat: '', lng: '', ...Object.fromEntries(results.map(r => [r.k, r.v])) };
+  return { jam: '08:00', tol: '10', lat: '', lng: '', ...Object.fromEntries(results.map(r => [r.k, r.v])) };
 }
 // 5 kali salah = dikunci 15 menit
 async function guard(db, id, check) {
@@ -27,7 +28,7 @@ async function guard(db, id, check) {
   if (await check()) { await db.prepare('DELETE FROM fails WHERE id=?').bind(id).run(); return; }
   const n = (f && !f.until ? f.n : 0) + 1;
   await db.prepare('INSERT OR REPLACE INTO fails (id,n,until) VALUES (?,?,?)').bind(id, n, n >= 5 ? now + 9e5 : 0).run();
-  throw new Bad('Nama atau PIN salah.', 401);
+  throw new Bad('NIP atau PIN salah.', 401);
 }
 async function session(db, emp, admin) {
   const token = rand(), expires = Date.now() + (admin ? 2 : 12) * 36e5;
@@ -55,10 +56,10 @@ async function api(req, env, path) {
   const route = req.method + ' ' + path;
 
   if (route === 'POST /api/login') {
-    const id = slug(body.name);
-    const e = await db.prepare('SELECT * FROM employees WHERE id=? AND active=1').bind(id).first();
-    await guard(db, 'e:' + id, async () => !!e && await hashPin(String(body.pin), e.salt) === e.pin_hash);
-    return json({ token: await session(db, e.id, 0), name: e.name });
+    const nip = code(body.nip);
+    const e = await db.prepare('SELECT * FROM employees WHERE nip=? AND active=1').bind(nip).first();
+    await guard(db, 'e:' + (e ? e.id : slug(nip)), async () => !!e && await hashPin(String(body.pin), e.salt) === e.pin_hash);
+    return json({ token: await session(db, e.id, 0), name: `${e.nip} · ${e.name}` });
   }
   if (route === 'POST /api/admin/login') {
     if (!env.ADMIN_PIN || env.ADMIN_PIN.length < 8) throw new Bad('ADMIN_PIN belum diatur di Cloudflare (minimal 8 karakter).', 503);
@@ -78,7 +79,7 @@ async function api(req, env, path) {
     if (!e) throw new Bad('Akun tidak aktif.', 403);
     const cfg = await settings(db);
     const { kind, lat, lng, accuracy, photo } = body, note = String(body.note || '').trim().slice(0, 200);
-    const leave = ['Cuti', 'Geser Jam', 'Sakit'].includes(kind);
+    const leave = ['Cuti', 'Ijin', 'Geser Jam', 'Sakit'].includes(kind);
     if (!leave && !['Masuk', 'Pulang'].includes(kind)) throw new Bad('Jenis absen salah.');
     const now = wib(), time = now.time;
     let date = now.date;
@@ -96,14 +97,14 @@ async function api(req, env, path) {
     await guard(db, 'f:' + e.id, async () => faceDistance(vector(body.face), JSON.parse(e.face)) < 0.5)
       .catch(err => { throw err.status === 401 ? new Bad('Wajah tidak cocok.') : err; });
     const distance = leave ? 0 : meters(+cfg.lat, +cfg.lng, lat, lng);
-    const place = leave ? '-' : distance <= +cfg.radius ? 'Di kantor' : 'Luar kantor';
+    const place = leave ? '-' : 'GPS';
     const [h, m] = cfg.jam.split(':').map(Number), [a, b] = time.split(':').map(Number);
     const late = kind === 'Masuk' && a * 60 + b > h * 60 + m + +cfg.tol ? 1 : 0;
     const r = await db.prepare(`INSERT INTO attendance (id,emp,name,date,time,kind,note,place,distance,late,photo) VALUES (?,?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(id) DO UPDATE SET time=excluded.time,note=excluded.note,place=excluded.place,distance=excluded.distance,late=excluded.late,photo=excluded.photo,status='Menunggu' WHERE status='Ditolak'`)
       .bind(`${date}_${e.id}_${kind}`, e.id, e.name, date, time, kind, note, place, distance, late, photo).run();
     if (!r.meta.changes) throw new Bad(`${leave ? kind : 'Absen ' + kind.toLowerCase()} untuk tanggal ${date} sudah tercatat.`, 409);
-    return json({ date, time, place, late });
+    return json({ date, time, late });
   }
 
   if (path.startsWith('/api/admin/')) {
@@ -111,18 +112,20 @@ async function api(req, env, path) {
     if (route === 'GET /api/admin/data') {
       const month = wib().date.slice(0, 7);
       const [rows, emps] = await db.batch([
-        db.prepare("SELECT * FROM attendance WHERE date LIKE ? OR status='Menunggu' ORDER BY date DESC, time DESC LIMIT 3000").bind(month + '%'),
-        db.prepare('SELECT id,name FROM employees WHERE active=1 ORDER BY name'),
+        db.prepare("SELECT a.*, e.nip FROM attendance a LEFT JOIN employees e ON e.id=a.emp WHERE a.date LIKE ? OR a.status='Menunggu' ORDER BY a.date DESC, a.time DESC LIMIT 3000").bind(month + '%'),
+        db.prepare('SELECT id,name,nip FROM employees WHERE active=1 ORDER BY nip'),
       ]);
       return json({ today: wib().date, rows: rows.results, employees: emps.results, settings: await settings(db) });
     }
     if (route === 'POST /api/admin/employee') {
-      const name = String(body.name || '').trim().slice(0, 50), id = slug(name), pin = String(body.pin || '');
-      if (!id) throw new Bad('Isi nama.');
+      const name = String(body.name || '').trim().slice(0, 50), nip = code(body.nip), pin = String(body.pin || '');
+      if (!/^[A-Z0-9-]{3,20}$/.test(nip)) throw new Bad('Isi kode NIP, contoh NSM01.');
+      if (!name) throw new Bad('Isi nama.');
       if (!/^\d{6}$/.test(pin)) throw new Bad('PIN harus 6 angka.');
       const salt = rand();
+      const old = await db.prepare('SELECT id FROM employees WHERE nip=?').bind(nip).first(), id = old ? old.id : slug(nip);
       await db.batch([
-        db.prepare('INSERT OR REPLACE INTO employees VALUES (?,?,?,?,?,1)').bind(id, name, await hashPin(pin, salt), salt, JSON.stringify(vector(body.face))),
+        db.prepare('INSERT OR REPLACE INTO employees (id,name,pin_hash,salt,face,active,nip) VALUES (?,?,?,?,?,1,?)').bind(id, name, await hashPin(pin, salt), salt, JSON.stringify(vector(body.face)), nip),
         db.prepare('DELETE FROM sessions WHERE emp=? AND admin=0').bind(id),
         db.prepare('DELETE FROM fails WHERE id IN (?,?)').bind('e:' + id, 'f:' + id),
       ]);
@@ -141,13 +144,12 @@ async function api(req, env, path) {
       return json({ ok: true });
     }
     if (route === 'POST /api/admin/settings') {
-      const { jam, tol, radius, lat, lng } = body;
+      const { jam, tol, lat, lng } = body;
       if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(jam)) throw new Bad('Jam masuk salah.');
       if (!(+tol >= 0 && +tol <= 120)) throw new Bad('Toleransi 0 sampai 120 menit.');
-      if (!(+radius >= 20 && +radius <= 2000)) throw new Bad('Radius 20 sampai 2000 meter.');
       const empty = lat === '' && lng === '';
       if (!empty && !(Math.abs(+lat) <= 90 && Math.abs(+lng) <= 180 && lat !== '' && lng !== '')) throw new Bad('Koordinat kantor salah.');
-      await db.batch(Object.entries({ jam, tol, radius, lat, lng }).map(([k, v]) => db.prepare('INSERT OR REPLACE INTO settings VALUES (?,?)').bind(k, String(v))));
+      await db.batch(Object.entries({ jam, tol, lat, lng }).map(([k, v]) => db.prepare('INSERT OR REPLACE INTO settings VALUES (?,?)').bind(k, String(v))));
       return json({ ok: true });
     }
   }
