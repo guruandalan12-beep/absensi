@@ -3,8 +3,8 @@ token=store.get('t');let name=store.get('n'),proof=null;
 const resetProof=()=>{proof=null;$('preview').style.display='none';say('hint','')};
 function show(){$('login').hidden=!!token;$('me').hidden=!token;$('who').textContent=name||'';if(token)loadMine()}
 function logout(){token=name=null;store.set('t');store.set('n');resetProof();show()}
-async function loadMine(){try{const d=await call('me',null,token);$('mine').innerHTML=table(['Tanggal','Jam','Jenis','Lokasi','Terlambat','Status'],d.rows.map(r=>[r.date,r.time,r.kind,r.place,r.late?'Ya':'Tidak',r.status]))}catch(e){$('mine').textContent=e.message}}
-$('login').onsubmit=async e=>{e.preventDefault();try{const d=await call('login',{name:$('lname').value,pin:$('lpin').value});token=d.token;name=d.name;store.set('t',token);store.set('n',name);$('lpin').value='';say('lmsg','');show()}catch(err){say('lmsg',err.message,false)}};
+async function loadMine(){try{const d=await call('me',null,token);$('mine').innerHTML=table(['Tanggal','Jam','Jenis','Terlambat','Status'],d.rows.map(r=>[r.date,r.time,r.kind,r.late?'Ya':'Tidak',r.status]))}catch(e){$('mine').textContent=e.message}}
+$('login').onsubmit=async e=>{e.preventDefault();try{const d=await call('login',{nip:$('lname').value,pin:$('lpin').value});token=d.token;name=d.name;store.set('t',token);store.set('n',name);$('lpin').value='';say('lmsg','');show()}catch(err){say('lmsg',err.message,false)}};
 $('out').onclick=logout;
 
 /* buka mulut lalu tutup, baru kirim wajah ke server untuk dicocokkan */
@@ -26,7 +26,7 @@ $('form').onsubmit=async e=>{e.preventDefault();
  try{const l=isLeave(),jenis=kind();let loc={};
   if(!l){say('msg','Mengambil lokasi…');const p=await position();loc={lat:p.latitude,lng:p.longitude,accuracy:p.accuracy}}else say('msg','Mengirim…');
   const r=await call('attend',{kind:jenis,date:l?$('tgl').value:undefined,note:$('ket').value,...loc,face:proof.face,photo:proof.photo},token);
-  $('ket').value='';resetProof();say('msg',l?`${jenis} tanggal ${r.date} terkirim. Menunggu persetujuan.`:`Terkirim pukul ${r.time} (${r.place}${r.late?', terlambat':''}). Menunggu persetujuan.`,true);loadMine()}
+  $('ket').value='';resetProof();say('msg',l?`${jenis} tanggal ${r.date} terkirim. Menunggu persetujuan.`:`Terkirim pukul ${r.time} ${r.late?' (terlambat)':''}. Menunggu persetujuan.`,true);loadMine()}
  catch(err){say('msg',err.message,false)}finally{$('send').disabled=false}};
 
 const tick=()=>{const d=new Date();$('clock').textContent=d.toLocaleTimeString('en-GB');$('date').textContent=d.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})};

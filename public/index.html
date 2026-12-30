@@ -69,7 +69,7 @@ input[type=password]{width:100%;border:1px solid var(--line);border-radius:10px;
 <div class="wrap" style="padding-top:14px">
 <div class="card"><div class="clock" id="clock"></div><div class="date" id="date"></div></div>
 <form class="card" id="login">
-<label for="lname">Nama terdaftar</label><input type="text" id="lname" autocomplete="username" required>
+<label for="lname">Kode NIP</label><input type="text" id="lname" autocomplete="username" autocapitalize="characters" autocorrect="off" placeholder="Contoh: NSM01" required>
 <label for="lpin">PIN (6 angka)</label><input type="password" id="lpin" inputmode="numeric" maxlength="6" autocomplete="current-password" required>
 <button class="primary">Masuk</button><p id="lmsg" role="status"></p>
 </form>
@@ -77,7 +77,7 @@ input[type=password]{width:100%;border:1px solid var(--line);border-radius:10px;
 <form class="card" id="form">
 <b id="who"></b> · <button type="button" id="out">Keluar</button>
 <label>Jenis absen</label>
-<div class="seg" id="jenis" style="flex-wrap:wrap"><label style="min-width:28%"><input type="radio" name="jenis" value="Masuk" checked> Masuk</label><label style="min-width:28%"><input type="radio" name="jenis" value="Pulang"> Pulang</label><label style="min-width:28%"><input type="radio" name="jenis" value="Cuti"> Cuti</label><label style="min-width:28%"><input type="radio" name="jenis" value="Geser Jam"> Geser Jam</label><label style="min-width:28%"><input type="radio" name="jenis" value="Sakit"> Sakit</label></div>
+<div class="seg" id="jenis" style="flex-wrap:wrap"><label style="min-width:28%"><input type="radio" name="jenis" value="Masuk" checked> Masuk</label><label style="min-width:28%"><input type="radio" name="jenis" value="Pulang"> Pulang</label><label style="min-width:28%"><input type="radio" name="jenis" value="Cuti"> Cuti</label><label style="min-width:28%"><input type="radio" name="jenis" value="Ijin"> Ijin</label><label style="min-width:28%"><input type="radio" name="jenis" value="Geser Jam"> Geser Jam</label><label style="min-width:28%"><input type="radio" name="jenis" value="Sakit"> Sakit</label></div>
 <div id="tglbox" hidden><label for="tgl">Tanggal</label><input type="date" id="tgl" style="display:block;width:100%;min-width:0;box-sizing:border-box;-webkit-appearance:none;appearance:none;border:1px solid var(--line);border-radius:10px;padding:10px;background:#fff;color:inherit;font:inherit;min-height:44px"></div>
 <label for="ket">Keterangan</label><textarea id="ket" rows="2" maxlength="200" placeholder="Opsional"></textarea>
 <label>Verifikasi wajah (wajib)</label>
