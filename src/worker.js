@@ -50,7 +50,7 @@ async function api(req, env, path) {
   let body = {};
   if (req.method === 'POST') {
     const text = await req.text();
-    if (text.length > 60000) throw new Bad('Data terlalu besar.', 413);
+    if (text.length > (path === '/api/attend' ? 700000 : 60000)) throw new Bad('Data terlalu besar.', 413);
     try { body = JSON.parse(text || '{}'); } catch { throw new Bad('Format salah.'); }
   }
   const route = req.method + ' ' + path;
@@ -94,6 +94,8 @@ async function api(req, env, path) {
       if (accuracy > 150) throw new Bad('GPS belum akurat. Pindah ke tempat terbuka lalu coba lagi.');
     }
     if (typeof photo !== 'string' || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo) || photo.length > 30000) throw new Bad('Foto tidak valid.');
+    const doc = kind === 'Sakit' ? String(body.doc || '') : '';
+    if (doc && (doc.length > 600000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(doc))) throw new Bad('Foto surat dokter tidak valid.');
     await guard(db, 'f:' + e.id, async () => faceDistance(vector(body.face), JSON.parse(e.face)) < 0.5)
       .catch(err => { throw err.status === 401 ? new Bad('Wajah tidak cocok.') : err; });
     const distance = leave ? 0 : meters(+cfg.lat, +cfg.lng, lat, lng);
@@ -104,6 +106,9 @@ async function api(req, env, path) {
       ON CONFLICT(id) DO UPDATE SET time=excluded.time,note=excluded.note,place=excluded.place,distance=excluded.distance,late=excluded.late,photo=excluded.photo,status='Menunggu' WHERE status='Ditolak'`)
       .bind(`${date}_${e.id}_${kind}`, e.id, e.name, date, time, kind, note, place, distance, late, photo).run();
     if (!r.meta.changes) throw new Bad(`${leave ? kind : 'Absen ' + kind.toLowerCase()} untuk tanggal ${date} sudah tercatat.`, 409);
+    const key = `${date}_${e.id}_${kind}`;
+    if (doc) await db.prepare('INSERT OR REPLACE INTO docs (id,data) VALUES (?,?)').bind(key, doc).run();
+    else if (kind === 'Sakit') await db.prepare('DELETE FROM docs WHERE id=?').bind(key).run();
     return json({ date, time, late });
   }
 
@@ -112,7 +117,7 @@ async function api(req, env, path) {
     if (route === 'GET /api/admin/data') {
       const month = wib().date.slice(0, 7);
       const [rows, emps] = await db.batch([
-        db.prepare("SELECT a.*, e.nip FROM attendance a LEFT JOIN employees e ON e.id=a.emp WHERE a.date LIKE ? OR a.status='Menunggu' ORDER BY a.date DESC, a.time DESC LIMIT 3000").bind(month + '%'),
+        db.prepare("SELECT a.*, e.nip, EXISTS(SELECT 1 FROM docs d WHERE d.id=a.id) AS doc FROM attendance a LEFT JOIN employees e ON e.id=a.emp WHERE a.date LIKE ? OR a.status='Menunggu' ORDER BY a.date DESC, a.time DESC LIMIT 3000").bind(month + '%'),
         db.prepare('SELECT id,name,nip FROM employees WHERE active=1 ORDER BY nip'),
       ]);
       return json({ today: wib().date, rows: rows.results, employees: emps.results, settings: await settings(db) });
@@ -137,6 +142,11 @@ async function api(req, env, path) {
         db.prepare('DELETE FROM sessions WHERE emp=? AND admin=0').bind(String(body.id)),
       ]);
       return json({ ok: true });
+    }
+    if (route === 'POST /api/admin/doc') {
+      const d = await db.prepare('SELECT data FROM docs WHERE id=?').bind(String(body.id)).first();
+      if (!d) throw new Bad('Surat tidak ditemukan.', 404);
+      return json({ data: d.data });
     }
     if (route === 'POST /api/admin/status') {
       if (!['Disetujui', 'Ditolak'].includes(body.status)) throw new Bad('Status salah.');
